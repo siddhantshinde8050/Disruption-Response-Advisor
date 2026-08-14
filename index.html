@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disruption Response Advisor — Perishable Produce Warehouse Decision Support</title>
+<meta name="description" content="A deterministic, auditable cost-comparison tool for small perishable-produce warehouses responding to supplier delays. Evaluates 7 response options with full cost breakdown.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-primary: #f4f6f8;
+  --bg-card: #ffffff;
+  --bg-input: #f8f9fb;
+  --border: #dce1e8;
+  --border-light: #e8ecf1;
+  --text-primary: #1a2332;
+  --text-secondary: #4a5568;
+  --text-muted: #7b8794;
+  --accent: #2563eb;
+  --accent-light: #dbeafe;
+  --accent-dark: #1d4ed8;
+  --danger: #dc2626;
+  --danger-light: #fef2f2;
+  --danger-border: #fecaca;
+  --warning: #d97706;
+  --warning-light: #fffbeb;
+  --warning-border: #fde68a;
+  --success: #059669;
+  --success-light: #ecfdf5;
+  --success-border: #a7f3d0;
+  --recommended-bg: #eff6ff;
+  --recommended-border: #2563eb;
+  --infeasible-bg: #fef2f2;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,0.08);
+  --radius: 6px;
+  --font: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+}
+
+html { font-size: 14px; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== LAYOUT ===== */
+.app-header {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-header h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.app-header .subtitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.app-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .app-container { grid-template-columns: 1fr; }
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-header h2 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.card-body { padding: 16px; }
+
+/* ===== FORM ELEMENTS ===== */
+.form-group {
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.form-group .hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-style: italic;
+}
+
+input[type="number"],
+input[type="text"],
+select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-family: var(--font);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  transition: border-color 0.15s;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-light);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.toggle-row label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 0;
+}
+
+.toggle-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  cursor: pointer;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 11px;
+  transition: background 0.2s;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background: var(--accent);
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(18px);
+}
+
+.section-divider {
+  border: none;
+  border-top: 1px solid var(--border-light);
+  margin: 14px 0;
+}
+
+.section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  padding-top: 4px;
+}
+
+.inline-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ===== BUTTON ===== */
+.btn-compute {
+  width: 100%;
+  padding: 10px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-top: 8px;
+}
+
+.btn-compute:hover { background: var(--accent-dark); }
+
+/* ===== RESULTS TABLE ===== */
+.results-table-wrap {
+  overflow-x: auto;
+  margin-top: 0;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.results-table thead th {
+  background: #f1f3f7;
+  padding: 8px 10px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.results-table thead th:first-child { text-align: left; }
+
+.results-table tbody td {
+  padding: 8px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--border-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table tbody td:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.results-table tbody tr:hover { background: #f8f9fb; }
+
+.results-table tbody tr.recommended {
+  background: var(--recommended-bg);
+  border-left: 3px solid var(--recommended-border);
+}
+
+.results-table tbody tr.recommended td:first-child::after {
+  content: ' ★ RECOMMENDED';
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.03em;
+  margin-left: 6px;
+}
+
+.results-table tbody tr.infeasible {
+  background: var(--infeasible-bg);
+  color: var(--text-muted);
+}
+
+.results-table tbody tr.infeasible td {
+  text-decoration: line-through;
+  text-decoration-color: rgba(220,38,38,0.3);
+}
+
+.results-table tbody tr.infeasible td:first-child {
+  text-decoration: none;
+}
+
+.feasibility-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+
+.badge-feasible {
+  background: var(--success-light);
+  color: var(--success);
+  border: 1px solid var(--success-border);
+}
+
+.badge-infeasible {
+  background: var(--danger-light);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+/* ===== SENSITIVITY TABLE ===== */
+.sensitivity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin-top: 8px;
+}
+
+.sensitivity-table th,
+.sensitivity-table td {
+  padding: 7px 10px;
+  text-align: center;
+  border: 1px solid var(--border-light);
+}
+
+.sensitivity-table thead th {
+  background: #f1f3f7;
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.sensitivity-table tbody td {
+  font-weight: 500;
+}
+
+.sensitivity-table tbody td.winner {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+/* ===== CHART CONTAINERS ===== */
+.chart-container {
+  position: relative;
+  height: 320px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.sensitivity-chart-container {
+  position: relative;
+  height: 350px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* ===== CONTEXT DIAGRAM ===== */
+.context-diagram {
+  padding: 16px;
+}
+
+.context-diagram svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ===== METHODOLOGY PANEL ===== */
+.methodology-panel {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.methodology-panel h3 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+  margin-top: 14px;
+}
+
+.methodology-panel h3:first-child { margin-top: 0; }
+
+.methodology-panel ul {
+  padding-left: 18px;
+  margin-bottom: 8px;
+}
+
+.methodology-panel li {
+  margin-bottom: 4px;
+}
+
+.methodology-panel .formula-block {
+  background: #f6f7f9;
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  margin: 8px 0;
+  overflow-x: auto;
+  white-space: pre;
+  line-height: 1.6;
+}
+
+.callout {
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  margin: 10px 0;
+  line-height: 1.55;
+}
+
+.callout-warning {
+  background: var(--warning-light);
+  border: 1px solid var(--warning-border);
+  color: #92400e;
+}
+
+.callout-info {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+/* ===== SEVERITY INPUTS ===== */
+.severity-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.severity-row {
+  display: grid;
+  grid-template-columns: 1fr 60px;
+  align-items: center;
+  gap: 8px;
+}
+
+.severity-row label {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-bottom: 0;
+}
+
+.severity-row input {
+  width: 100%;
+  text-align: center;
+  padding: 4px 6px;
+  font-size: 0.8rem;
+}
+
+/* ===== PER-OPTION COST INPUTS ===== */
+.option-cost-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.option-cost-row {
+  display: grid;
+  grid-template-columns: 1fr 100px;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-cost-row label {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-bottom: 0;
+}
+
+.option-cost-row input {
+  width: 100%;
+  text-align: right;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+
+/* ===== RIGHT PANEL LAYOUT ===== */
+.results-area {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .results-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== COLLAPSIBLE SECTIONS ===== */
+.collapsible-header {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.collapsible-header::before {
+  content: '▸';
+  font-size: 0.7rem;
+  transition: transform 0.15s;
+  color: var(--text-muted);
+}
+
+.collapsible-header.open::before {
+  transform: rotate(90deg);
+}
+
+/* ===== TABS FOR SENSITIVITY ===== */
+.tab-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.tab-btn {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ===== FOOTER ===== */
+.app-footer {
+  text-align: center;
+  padding: 16px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-light);
+  margin-top: 16px;
+}
+
+/* ===== SCROLLABLE INPUT PANEL ===== */
+.input-panel {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+
+.input-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+.input-panel::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+/* ===== DELAY SELECTOR ===== */
+.delay-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.delay-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  color: var(--text-secondary);
+}
+
+.delay-btn.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.delay-btn:hover:not(.active) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.custom-delay-input {
+  width: 70px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="app-header" id="app-header">
+  <div>
+    <h1>Disruption Response Advisor</h1>
+    <span class="subtitle">Perishable Produce Warehouse — Supplier Delay Cost-Comparison Tool</span>
+  </div>
+  <span class="subtitle" style="text-align:right;">Deterministic decision model&ensp;·&ensp;All results auditable</span>
+</header>
+
+<!-- ===== MAIN LAYOUT ===== -->
+<div class="app-container">
+
+  <!-- ===== LEFT: INPUTS PANEL ===== -->
+  <aside class="input-panel">
+    <div class="card">
+      <div class="card-header">
+        <h2>Scenario Inputs</h2>
+      </div>
+      <div class="card-body">
+
+        <!-- Delay Duration -->
+        <div class="form-group">
+          <label for="delay-selector">Delay Duration</label>
+          <div class="delay-options">
+            <button class="delay-btn active" data-hours="6" onclick="selectDelay(this)">6 h</button>
+            <button class="delay-btn" data-hours="24" onclick="selectDelay(this)">24 h</button>
+            <button class="delay-btn" data-hours="72" onclick="selectDelay(this)">72 h</button>
+            <button class="delay-btn" data-hours="custom" onclick="selectDelay(this)">Custom</button>
+            <input type="number" id="custom-delay" class="custom-delay-input" placeholder="hours" min="1" max="720" style="display:none;" value="48">
+          </div>
+        </div>
+
+        <!-- Product Category -->
+        <div class="form-group">
+          <label for="product-category">Product Category</label>
+          <select id="product-category">
+            <option value="fruit">Fruit</option>
+            <option value="vegetable">Vegetable</option>
+          </select>
+          <div class="hint">Drives default spoilage rate (NABCONS 2022 ranges)</div>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-label">Inventory &amp; Demand</div>
+
+        <div class="inline-group">
+          <div class="form-group">
+            <label for="at-risk-qty">At-Risk Inventory (units)</label>
+            <input type="number" id="at-risk-qty" value="500" min="0">
+          </div>
+          <div class="form-group">
+            <label for="unit-value">Unit Value (₹)</label>
+            <input type="number" id="unit-value" value="120" min="0" step="0.01">
+          </div>
+        </div>
+
+        <div class="inline-group">
+          <div class="form-group">
+            <label for="safety-stock">Safety Stock (units)</label>
+            <input type="number" id="safety-stock" value="100" min="0">
+          </div>
+          <div class="form-group">
+            <label for="demand-qty">Pending Demand (units)</label>
+            <input type="number" id="demand-qty" value="400" min="0">
+          </div>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-label">Cost Parameters</div>
+
+        <div class="inline-group">
+          <div class="form-group">
+            <label for="stockout-penalty">Stockout Penalty (₹/unit)</label>
+            <input type="number" id="stockout-penalty" value="50" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label for="max-budget">Max Response Budget (₹)</label>
+            <input type="number" id="max-budget" value="25000" min="0">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="customer-tolerance">Customer Delivery Tolerance (hours)</label>
+          <input type="number" id="customer-tolerance" value="24" min="0">
+        </div>
+
+        <div class="form-group">
+          <label for="severity-weight">Severity Weighting Constant (₹-equivalent per point)</label>
+          <input type="number" id="severity-weight" value="500" min="0" step="1">
+          <div class="hint">Qualitative severity weighting (MCDA-style), not a monetized estimate</div>
+        </div>
+
+        <!-- Backup Supplier Toggle -->
+        <div class="toggle-row">
+          <label for="backup-supplier">Backup Supplier on File</label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="backup-supplier" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-label">Per-Option Direct Costs (₹)</div>
+        <div class="callout callout-info">
+          Pre-filled with illustrative defaults. Edit to match actual costs.
+        </div>
+        <div class="option-cost-grid">
+          <div class="option-cost-row">
+            <label>Expedite shipping</label>
+            <input type="number" id="cost-expedite" value="8000" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Substitute supplier</label>
+            <input type="number" id="cost-substitute" value="6000" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Draw down safety stock</label>
+            <input type="number" id="cost-drawdown" value="0" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Partial fulfillment</label>
+            <input type="number" id="cost-partial" value="0" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Delay customer delivery</label>
+            <input type="number" id="cost-delay" value="0" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Emergency cold storage</label>
+            <input type="number" id="cost-coldstorage" value="5000" min="0">
+          </div>
+          <div class="option-cost-row">
+            <label>Distressed liquidation</label>
+            <input type="number" id="cost-liquidation" value="0" min="0">
+            <div></div>
+            <div class="hint" style="grid-column: 1 / -1;">Discount given = unit_value × discount_rate × qty liquidated (computed from 40% default discount rate below)</div>
+          </div>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-label">Additional Parameters</div>
+
+        <div class="inline-group">
+          <div class="form-group">
+            <label for="partial-fulfill-pct">Partial Fulfillment %</label>
+            <input type="number" id="partial-fulfill-pct" value="60" min="0" max="100">
+          </div>
+          <div class="form-group">
+            <label for="liquidation-discount">Liquidation Discount %</label>
+            <input type="number" id="liquidation-discount" value="40" min="0" max="100">
+          </div>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-label">Severity Scores (1–5 per option)</div>
+        <div class="callout callout-info" style="margin-top:0;">
+          Qualitative severity weighting (MCDA-style), not a monetized estimate. Higher = worse downstream impact.
+        </div>
+        <div class="severity-grid">
+          <div class="severity-row"><label>Expedite shipping</label><input type="number" id="sev-expedite" value="1" min="1" max="5"></div>
+          <div class="severity-row"><label>Substitute supplier</label><input type="number" id="sev-substitute" value="2" min="1" max="5"></div>
+          <div class="severity-row"><label>Draw down safety stock</label><input type="number" id="sev-drawdown" value="3" min="1" max="5"></div>
+          <div class="severity-row"><label>Partial fulfillment</label><input type="number" id="sev-partial" value="4" min="1" max="5"></div>
+          <div class="severity-row"><label>Delay customer delivery</label><input type="number" id="sev-delay" value="4" min="1" max="5"></div>
+          <div class="severity-row"><label>Emergency cold storage</label><input type="number" id="sev-coldstorage" value="1" min="1" max="5"></div>
+          <div class="severity-row"><label>Distressed liquidation</label><input type="number" id="sev-liquidation" value="5" min="1" max="5"></div>
+        </div>
+
+        <button class="btn-compute" id="btn-compute" onclick="computeAll()">Compute All Options</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== RIGHT: RESULTS AREA ===== -->
+  <main class="results-area" id="results-area">
+
+    <!-- Cost Comparison Table -->
+    <div class="card" id="results-card">
+      <div class="card-header">
+        <h2>Cost Comparison — All 7 Response Options</h2>
+      </div>
+      <div class="card-body">
+        <div class="results-table-wrap">
+          <table class="results-table" id="results-table">
+            <thead>
+              <tr>
+                <th>Response Option</th>
+                <th>Direct Cost</th>
+                <th>Stockout Cost</th>
+                <th>Spoilage Cost</th>
+                <th>Severity Penalty</th>
+                <th>Total Cost</th>
+                <th>Feasibility</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody">
+              <tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">Click "Compute All Options" to generate results.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bar Chart -->
+    <div class="card" id="barchart-card">
+      <div class="card-header">
+        <h2>Total Cost Comparison (Current Scenario)</h2>
+      </div>
+      <div class="card-body">
+        <div class="chart-container">
+          <canvas id="cost-bar-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sensitivity Analysis -->
+    <div class="card" id="sensitivity-card">
+      <div class="card-header">
+        <h2>Sensitivity Analysis — Optimal Option by Scenario</h2>
+      </div>
+      <div class="card-body">
+        <div class="callout callout-warning" style="margin-top:0;">
+          This matrix shows how the recommended option changes across delay durations and inventory buffer levels. Watch for regime shifts — e.g., "at 6 h delay, draw-down safety stock wins; past 72 h, spoilage cost overtakes and liquidation becomes optimal."
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab(this, 'sens-table-tab')">Table View</button>
+          <button class="tab-btn" onclick="switchTab(this, 'sens-chart-tab')">Chart View</button>
+        </div>
+
+        <div id="sens-table-tab" class="tab-content active">
+          <table class="sensitivity-table" id="sensitivity-table">
+            <thead>
+              <tr>
+                <th>Delay \ Buffer</th>
+                <th>Low (25%)</th>
+                <th>Medium (50%)</th>
+                <th>High (100%)</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivity-tbody">
+              <tr><td colspan="4" style="color:var(--text-muted);">Compute to populate.</td></tr>
+            </tbody>
+          </table>
+          <div id="sensitivity-details" style="margin-top:12px;"></div>
+        </div>
+
+        <div id="sens-chart-tab" class="tab-content">
+          <div class="sensitivity-chart-container">
+            <canvas id="sensitivity-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Context Diagram -->
+    <div class="card" id="context-card">
+      <div class="card-header">
+        <h2>Supply Chain Context Diagram</h2>
+      </div>
+      <div class="context-diagram">
+        <svg viewBox="0 0 960 260" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+          <!-- Nodes -->
+          <rect x="20" y="90" width="120" height="60" rx="4" fill="#f8f9fb" stroke="#dce1e8" stroke-width="1.5"/>
+          <text x="80" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Farm /</text>
+          <text x="80" y="134" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Producer</text>
+
+          <rect x="200" y="90" width="120" height="60" rx="4" fill="#f8f9fb" stroke="#dce1e8" stroke-width="1.5"/>
+          <text x="260" y="124" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Aggregator</text>
+
+          <!-- This tool's node — highlighted -->
+          <rect x="390" y="80" width="160" height="80" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+          <text x="470" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">Regional / Last-Mile</text>
+          <text x="470" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">Warehouse</text>
+          <text x="470" y="146" text-anchor="middle" font-size="9" fill="#2563eb" font-style="italic">← This tool addresses</text>
+          <text x="470" y="157" text-anchor="middle" font-size="9" fill="#2563eb" font-style="italic">disruptions at this node</text>
+
+          <rect x="620" y="90" width="120" height="60" rx="4" fill="#f8f9fb" stroke="#dce1e8" stroke-width="1.5"/>
+          <text x="680" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Last-Mile</text>
+          <text x="680" y="134" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Delivery</text>
+
+          <rect x="810" y="90" width="120" height="60" rx="4" fill="#f8f9fb" stroke="#dce1e8" stroke-width="1.5"/>
+          <text x="870" y="124" text-anchor="middle" font-size="12" font-weight="600" fill="#1a2332">Consumer</text>
+
+          <!-- Arrows -->
+          <line x1="140" y1="120" x2="200" y2="120" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <line x1="320" y1="120" x2="390" y2="120" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <line x1="550" y1="120" x2="620" y2="120" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <line x1="740" y1="120" x2="810" y2="120" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+          <!-- Arrowhead marker -->
+          <defs>
+            <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#9ca3af"/>
+            </marker>
+          </defs>
+
+          <!-- Failure point annotations (context only) -->
+          <line x1="260" y1="85" x2="260" y2="30" stroke="#d97706" stroke-width="1" stroke-dasharray="4,3"/>
+          <rect x="165" y="5" width="190" height="28" rx="3" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+          <text x="260" y="24" text-anchor="middle" font-size="9" fill="#92400e">⚠ Information fragmentation</text>
+
+          <line x1="470" y1="168" x2="470" y2="220" stroke="#d97706" stroke-width="1" stroke-dasharray="4,3"/>
+          <rect x="345" y="222" width="250" height="28" rx="3" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+          <text x="470" y="240" text-anchor="middle" font-size="9" fill="#92400e">⚠ Demand amplification / bullwhip effect</text>
+
+          <line x1="80" y1="85" x2="80" y2="42" stroke="#d97706" stroke-width="1" stroke-dasharray="4,3"/>
+          <rect x="2" y="17" width="156" height="28" rx="3" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+          <text x="80" y="36" text-anchor="middle" font-size="9" fill="#92400e">⚠ Post-harvest loss at source</text>
+
+          <!-- Legend -->
+          <rect x="700" y="190" width="230" height="60" rx="4" fill="#f8f9fb" stroke="#dce1e8" stroke-width="1"/>
+          <text x="715" y="210" font-size="9" fill="#4a5568" font-weight="600">LEGEND (context only)</text>
+          <rect x="715" y="220" width="10" height="10" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+          <text x="730" y="229" font-size="8.5" fill="#4a5568">Node addressed by this tool</text>
+          <rect x="715" y="235" width="10" height="10" rx="2" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+          <text x="730" y="244" font-size="8.5" fill="#4a5568">Known failure points (not solved here)</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Methodology & Limitations -->
+    <div class="card" id="methodology-card">
+      <div class="card-header">
+        <h2>Methodology &amp; Limitations</h2>
+      </div>
+      <div class="card-body methodology-panel">
+        <h3>Objective Function (applied identically to each of the 7 options)</h3>
+        <div class="formula-block">Total_Cost(option) = Direct_Cost(option)
+                     + Expected_Stockout_Cost(option)
+                     + Spoilage_Cost(option)
+                     + Severity_Penalty(option)
+
+where:
+  Direct_Cost       = user-input cost specific to that option
+  Stockout_Cost     = unfulfilled_demand_units × per_unit_stockout_penalty
+  Spoilage_Cost     = at_risk_inventory × spoilage_rate(delay, category) × unit_value
+  Severity_Penalty  = severity_score(1–5) × severity_weight_constant</div>
+
+        <h3>Spoilage Rate Defaults</h3>
+        <div class="callout callout-warning">
+          Illustrative default based on NABCONS 2022 published ranges — replace with actual product-specific data when available.
+        </div>
+        <ul>
+          <li><strong>Fruits:</strong> 6.02% – 15.05% total post-harvest loss. Tool interpolates linearly across delay duration, using 6.02% at 6 h and scaling toward 15.05% at 72 h.</li>
+          <li><strong>Vegetables:</strong> 4.87% – 11.61% range, same interpolation approach.</li>
+        </ul>
+
+        <h3>Severity Penalty</h3>
+        <p>The severity score (1–5 per option) is a qualitative measure, not a monetized estimate of reputational or goodwill damage. It is multiplied by a user-set weighting constant (₹-equivalent per point) to integrate it into the total cost function. This follows a multi-criteria decision analysis (MCDA) approach where qualitative and quantitative factors are combined via explicit weighting.</p>
+
+        <h3>Constraints &amp; Feasibility Filtering</h3>
+        <ul>
+          <li><strong>Budget cap:</strong> Any option whose Direct_Cost exceeds the user-set maximum response budget is flagged as infeasible.</li>
+          <li><strong>Time window:</strong> "Delay customer delivery" is flagged infeasible if the supplier delay exceeds the customer tolerance window.</li>
+          <li><strong>Supplier availability:</strong> "Substitute supplier" is only feasible if the user indicates a backup supplier is on file.</li>
+        </ul>
+        <p>Infeasible options are visually flagged and excluded from the recommendation, but their cost breakdowns are still shown for transparency.</p>
+
+        <h3>Limitations — Read Before Using Results</h3>
+        <ul>
+          <li><strong>(a)</strong> Cost inputs are illustrative/user-editable, not live company data. Results are only as accurate as the inputs provided.</li>
+          <li><strong>(b)</strong> Spoilage defaults come from NABCONS 2022 published post-harvest loss ranges. Actual spoilage depends on product type, temperature, humidity, packaging, handling, and pre-existing condition — none of which this tool measures.</li>
+          <li><strong>(c)</strong> The severity penalty is a qualitative score (1–5), not a monetized estimate of reputational or goodwill damage.</li>
+          <li><strong>(d)</strong> This tool addresses single-node reactive response to a known delay. It does not perform forecasting, demand prediction, or multi-party real-time integration across the supply chain.</li>
+          <li><strong>(e)</strong> No machine learning, reinforcement learning, or optimization heuristics are used. Every result is produced by a deterministic, auditable formula applied identically across all options.</li>
+        </ul>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<footer class="app-footer">
+  Disruption Response Advisor&ensp;·&ensp;Deterministic cost-comparison model&ensp;·&ensp;All formulas visible and auditable&ensp;·&ensp;Spoilage defaults: NABCONS 2022 published ranges
+</footer>
+
+<!-- ===== JAVASCRIPT ===== -->
+<script>
+/**
+ * =====================================================================
+ * DISRUPTION RESPONSE ADVISOR — CORE DECISION MODEL
+ * =====================================================================
+ *
+ * This tool evaluates 7 response options for a perishable-produce
+ * warehouse facing a known supplier delay. Each option is scored using:
+ *
+ *   Total_Cost = Direct_Cost + Stockout_Cost + Spoilage_Cost + Severity_Penalty
+ *
+ * All formulas are deterministic and transparent — no ML, no black boxes.
+ * =====================================================================
+ */
+
+// ---------- Chart instances (for cleanup on re-render) ----------
+let barChartInstance = null;
+let sensitivityChartInstance = null;
+
+// ---------- Option definitions ----------
+const OPTION_KEYS = [
+  'expedite', 'substitute', 'drawdown',
+  'partial', 'delay', 'coldstorage', 'liquidation'
+];
+
+const OPTION_LABELS = {
+  expedite:     'Expedite Shipping',
+  substitute:   'Substitute Supplier',
+  drawdown:     'Draw Down Safety Stock',
+  partial:      'Partial Fulfillment',
+  delay:        'Delay Customer Delivery',
+  coldstorage:  'Emergency Cold Storage',
+  liquidation:  'Distressed Liquidation'
+};
+
+// ---------- Delay button selector ----------
+let selectedDelayHours = 6;
+
+function selectDelay(btn) {
+  document.querySelectorAll('.delay-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const val = btn.getAttribute('data-hours');
+  const customInput = document.getElementById('custom-delay');
+  if (val === 'custom') {
+    customInput.style.display = 'inline-block';
+    selectedDelayHours = parseFloat(customInput.value) || 48;
+    customInput.oninput = () => { selectedDelayHours = parseFloat(customInput.value) || 48; };
+  } else {
+    customInput.style.display = 'none';
+    selectedDelayHours = parseFloat(val);
+  }
+}
+
+// ---------- Tab switcher ----------
+function switchTab(btn, tabId) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const card = btn.closest('.card-body');
+  card.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+}
+
+// ---------- Read all inputs from the form ----------
+function readInputs() {
+  // Update delay from custom input if applicable
+  const activeDelayBtn = document.querySelector('.delay-btn.active');
+  if (activeDelayBtn && activeDelayBtn.getAttribute('data-hours') === 'custom') {
+    selectedDelayHours = parseFloat(document.getElementById('custom-delay').value) || 48;
+  }
+
+  return {
+    delayHours:         selectedDelayHours,
+    productCategory:    document.getElementById('product-category').value,        // 'fruit' or 'vegetable'
+    atRiskQty:          parseFloat(document.getElementById('at-risk-qty').value)   || 0,
+    unitValue:          parseFloat(document.getElementById('unit-value').value)    || 0,
+    safetyStock:        parseFloat(document.getElementById('safety-stock').value)  || 0,
+    demandQty:          parseFloat(document.getElementById('demand-qty').value)    || 0,
+    stockoutPenalty:    parseFloat(document.getElementById('stockout-penalty').value) || 0,
+    maxBudget:          parseFloat(document.getElementById('max-budget').value)    || 0,
+    customerTolerance:  parseFloat(document.getElementById('customer-tolerance').value) || 0,
+    severityWeight:     parseFloat(document.getElementById('severity-weight').value) || 0,
+    backupSupplier:     document.getElementById('backup-supplier').checked,
+    partialPct:         parseFloat(document.getElementById('partial-fulfill-pct').value) || 0,
+    liquidationDiscount:parseFloat(document.getElementById('liquidation-discount').value) || 0,
+
+    // Per-option direct costs
+    directCosts: {
+      expedite:     parseFloat(document.getElementById('cost-expedite').value)     || 0,
+      substitute:   parseFloat(document.getElementById('cost-substitute').value)   || 0,
+      drawdown:     parseFloat(document.getElementById('cost-drawdown').value)     || 0,
+      partial:      parseFloat(document.getElementById('cost-partial').value)      || 0,
+      delay:        parseFloat(document.getElementById('cost-delay').value)        || 0,
+      coldstorage:  parseFloat(document.getElementById('cost-coldstorage').value)  || 0,
+      liquidation:  parseFloat(document.getElementById('cost-liquidation').value)  || 0,
+    },
+
+    // Per-option severity scores (1–5)
+    severityScores: {
+      expedite:     clamp(parseInt(document.getElementById('sev-expedite').value)    || 1, 1, 5),
+      substitute:   clamp(parseInt(document.getElementById('sev-substitute').value)  || 2, 1, 5),
+      drawdown:     clamp(parseInt(document.getElementById('sev-drawdown').value)    || 3, 1, 5),
+      partial:      clamp(parseInt(document.getElementById('sev-partial').value)     || 4, 1, 5),
+      delay:        clamp(parseInt(document.getElementById('sev-delay').value)       || 4, 1, 5),
+      coldstorage:  clamp(parseInt(document.getElementById('sev-coldstorage').value) || 1, 1, 5),
+      liquidation:  clamp(parseInt(document.getElementById('sev-liquidation').value) || 5, 1, 5),
+    }
+  };
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// =======================================================================
+// SPOILAGE RATE CALCULATION
+// =======================================================================
+/**
+ * Computes the spoilage rate as a fraction (0–1) for a given delay duration
+ * and product category, using NABCONS 2022 published post-harvest loss ranges.
+ *
+ * Source: NABCONS 2022 report on post-harvest losses in India.
+ *   Fruits:     6.02% (low) to 15.05% (high)
+ *   Vegetables: 4.87% (low) to 11.61% (high)
+ *
+ * These are TOTAL post-harvest loss percentages. We interpolate linearly:
+ *   - At 0 hours delay:  spoilage = low end of range (already incurred)
+ *   - At 72 hours delay: spoilage = high end of range (maximum observed)
+ *   - Beyond 72 hours:   capped at high end
+ *
+ * NOTE: This is an illustrative default. Real spoilage depends on
+ * temperature, humidity, product condition, packaging, etc.
+ *
+ * @param {number} delayHours - Duration of the delay in hours
+ * @param {string} category   - 'fruit' or 'vegetable'
+ * @returns {number} Spoilage rate as a decimal fraction (e.g., 0.08 = 8%)
+ */
+function getSpoilageRate(delayHours, category) {
+  // NABCONS 2022 published ranges (as decimal fractions)
+  const ranges = {
+    fruit:     { low: 0.0602, high: 0.1505 },
+    vegetable: { low: 0.0487, high: 0.1161 }
+  };
+  const range = ranges[category] || ranges.fruit;
+
+  // Linear interpolation: 0h → low, 72h → high, capped at high
+  const t = clamp(delayHours / 72, 0, 1);
+  return range.low + t * (range.high - range.low);
+}
+
+// =======================================================================
+// COST EVALUATION FOR A SINGLE OPTION
+// =======================================================================
+/**
+ * Evaluates the total cost for a single response option.
+ *
+ * @param {string} optionKey - One of OPTION_KEYS
+ * @param {object} inputs    - Full scenario inputs from readInputs()
+ * @returns {object} { directCost, stockoutCost, spoilageCost, severityPenalty,
+ *                      totalCost, feasible, infeasibleReason, breakdown }
+ */
+function evaluateOption(optionKey, inputs) {
+  const directCost = inputs.directCosts[optionKey];
+  const severityScore = inputs.severityScores[optionKey];
+  const severityPenalty = severityScore * inputs.severityWeight;
+
+  // ---- Compute unfulfilled demand and spoilage per option ----
+  let unfulfilledDemand = 0;   // units that cannot be delivered
+  let spoilageQty = 0;         // units lost to spoilage
+  let spoilageRate = getSpoilageRate(inputs.delayHours, inputs.productCategory);
+  let effectiveSpoilageRate = spoilageRate; // may be modified by cold storage
+
+  switch (optionKey) {
+
+    case 'expedite':
+      // Expedited shipping brings replacement supply.
+      // During transit, some at-risk inventory may still spoil.
+      // Assume expediting halves the effective delay for spoilage purposes.
+      effectiveSpoilageRate = getSpoilageRate(inputs.delayHours / 2, inputs.productCategory);
+      spoilageQty = inputs.atRiskQty * effectiveSpoilageRate;
+      // Demand is fully met (expedited supply arrives)
+      unfulfilledDemand = 0;
+      break;
+
+    case 'substitute':
+      // Substitute supplier provides replacement at different cost.
+      // At-risk stock still spoils at normal rate during switch-over.
+      spoilageQty = inputs.atRiskQty * spoilageRate;
+      // Demand is met via substitute supplier
+      unfulfilledDemand = 0;
+      break;
+
+    case 'drawdown':
+      // Use safety stock to fulfill demand.
+      // At-risk inventory still spoils at normal rate.
+      spoilageQty = inputs.atRiskQty * spoilageRate;
+      // Can fulfill up to safety stock level
+      const canFulfill = Math.min(inputs.safetyStock, inputs.demandQty);
+      unfulfilledDemand = Math.max(0, inputs.demandQty - canFulfill);
+      break;
+
+    case 'partial':
+      // Fulfill a fraction of demand, backorder the rest.
+      // At-risk inventory still spoils normally.
+      spoilageQty = inputs.atRiskQty * spoilageRate;
+      const fulfilled = Math.round(inputs.demandQty * (inputs.partialPct / 100));
+      unfulfilledDemand = inputs.demandQty - fulfilled;
+      break;
+
+    case 'delay':
+      // Push delivery date. All current stock spoils at full rate.
+      // Full demand is eventually met (but spoilage still occurs).
+      spoilageQty = inputs.atRiskQty * spoilageRate;
+      // No unfulfilled demand (just delayed), but spoilage is the cost
+      unfulfilledDemand = 0;
+      break;
+
+    case 'coldstorage':
+      // Emergency cold storage preserves at-risk stock.
+      // Spoilage rate is significantly reduced (assume 80% reduction).
+      effectiveSpoilageRate = spoilageRate * 0.20;
+      spoilageQty = inputs.atRiskQty * effectiveSpoilageRate;
+      // Demand is met once delay resolves (stock preserved)
+      unfulfilledDemand = 0;
+      break;
+
+    case 'liquidation':
+      // Sell near-expiry stock at discount to recover partial value.
+      // The "spoilage" here is the discount given (loss vs full value).
+      // Stock that isn't liquidated still spoils normally.
+      // Assume we liquidate all at-risk inventory.
+      spoilageQty = 0; // Liquidated before spoilage (but discount is the cost)
+      // Liquidation revenue loss = qty × unit_value × discount_rate
+      // This is captured as a "virtual" spoilage cost (value lost to discount)
+      spoilageQty = inputs.atRiskQty; // for cost calc: loss = qty × rate × value
+      effectiveSpoilageRate = inputs.liquidationDiscount / 100; // discount as "loss rate"
+      // Demand goes unfulfilled (we sold the stock at discount instead)
+      unfulfilledDemand = inputs.demandQty;
+      break;
+  }
+
+  // ---- Compute cost components ----
+  // Stockout cost = unfulfilled units × per-unit stockout penalty
+  const stockoutCost = unfulfilledDemand * inputs.stockoutPenalty;
+
+  // Spoilage cost = spoilage qty × effective rate × unit value
+  // (For most options: atRiskQty × spoilageRate × unitValue)
+  // (For liquidation: atRiskQty × discountRate × unitValue = value lost to discount)
+  let spoilageCost;
+  if (optionKey === 'liquidation') {
+    // Liquidation: cost = qty × discount_rate × unit_value (the markdown loss)
+    spoilageCost = inputs.atRiskQty * (inputs.liquidationDiscount / 100) * inputs.unitValue;
+  } else {
+    spoilageCost = spoilageQty * inputs.unitValue;
+  }
+
+  // Total cost
+  const totalCost = directCost + stockoutCost + spoilageCost + severityPenalty;
+
+  // ---- Feasibility checks ----
+  let feasible = true;
+  let infeasibleReason = '';
+
+  // Budget cap: direct cost must not exceed max budget
+  if (directCost > inputs.maxBudget) {
+    feasible = false;
+    infeasibleReason = 'Exceeds budget cap (₹' + formatNum(inputs.maxBudget) + ')';
+  }
+
+  // Time window: delay option infeasible if delay exceeds customer tolerance
+  if (optionKey === 'delay' && inputs.delayHours > inputs.customerTolerance) {
+    feasible = false;
+    infeasibleReason = 'Delay (' + inputs.delayHours + 'h) exceeds customer tolerance (' + inputs.customerTolerance + 'h)';
+  }
+
+  // Substitute supplier requires backup on file
+  if (optionKey === 'substitute' && !inputs.backupSupplier) {
+    feasible = false;
+    infeasibleReason = 'No backup supplier on file';
+  }
+
+  return {
+    optionKey,
+    label: OPTION_LABELS[optionKey],
+    directCost,
+    stockoutCost,
+    spoilageCost,
+    severityPenalty,
+    severityScore,
+    totalCost,
+    feasible,
+    infeasibleReason,
+    // Detailed breakdown for transparency
+    breakdown: {
+      unfulfilledDemand,
+      spoilageQty: optionKey === 'liquidation' ? inputs.atRiskQty : spoilageQty,
+      effectiveSpoilageRate,
+      spoilageRate
+    }
+  };
+}
+
+// =======================================================================
+// EVALUATE ALL OPTIONS & FIND RECOMMENDATION
+// =======================================================================
+/**
+ * Evaluates all 7 options for a given set of inputs.
+ * Returns sorted results with the recommended (lowest-cost feasible) option marked.
+ *
+ * @param {object} inputs - Scenario inputs
+ * @returns {object[]} Array of evaluation results, one per option
+ */
+function evaluateAllOptions(inputs) {
+  const results = OPTION_KEYS.map(key => evaluateOption(key, inputs));
+
+  // Find the feasible option with the lowest total cost
+  const feasibleResults = results.filter(r => r.feasible);
+  if (feasibleResults.length > 0) {
+    const minCost = Math.min(...feasibleResults.map(r => r.totalCost));
+    results.forEach(r => {
+      r.isRecommended = r.feasible && r.totalCost === minCost;
+    });
+  }
+
+  return results;
+}
+
+// =======================================================================
+// FORMATTING UTILITIES
+// =======================================================================
+/**
+ * Formats a number with Indian-style thousands separators and ₹ symbol.
+ * @param {number} n - The number to format
+ * @returns {string} Formatted string, e.g., "₹12,500.00"
+ */
+function formatCurrency(n) {
+  if (n === undefined || n === null || isNaN(n)) return '₹0.00';
+  return '₹' + formatNum(n);
+}
+
+/**
+ * Formats a number with commas and 2 decimal places.
+ */
+function formatNum(n) {
+  return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Formats a percentage.
+ */
+function formatPct(n) {
+  return (n * 100).toFixed(2) + '%';
+}
+
+// =======================================================================
+// RENDER RESULTS TABLE
+// =======================================================================
+function renderResultsTable(results) {
+  const tbody = document.getElementById('results-tbody');
+  tbody.innerHTML = '';
+
+  results.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.isRecommended) tr.classList.add('recommended');
+    if (!r.feasible) tr.classList.add('infeasible');
+
+    const feasBadge = r.feasible
+      ? '<span class="feasibility-badge badge-feasible">Feasible</span>'
+      : '<span class="feasibility-badge badge-infeasible">Infeasible</span><br><span style="font-size:0.68rem;color:#b91c1c;">' + r.infeasibleReason + '</span>';
+
+    tr.innerHTML = `
+      <td>${r.label}</td>
+      <td>${formatCurrency(r.directCost)}</td>
+      <td>${formatCurrency(r.stockoutCost)}</td>
+      <td>${formatCurrency(r.spoilageCost)}</td>
+      <td>${formatCurrency(r.severityPenalty)}<br><span style="font-size:0.65rem;color:var(--text-muted);">(score: ${r.severityScore}/5)</span></td>
+      <td style="font-weight:600;">${formatCurrency(r.totalCost)}</td>
+      <td>${feasBadge}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// =======================================================================
+// RENDER BAR CHART
+// =======================================================================
+function renderBarChart(results) {
+  if (barChartInstance) barChartInstance.destroy();
+
+  const ctx = document.getElementById('cost-bar-chart').getContext('2d');
+  const labels = results.map(r => r.label);
+  const totals = results.map(r => r.totalCost);
+
+  // Color: accent for recommended, muted gray for others, red-tinted for infeasible
+  const colors = results.map(r => {
+    if (r.isRecommended) return '#2563eb';
+    if (!r.feasible) return '#fca5a5';
+    return '#94a3b8';
+  });
+
+  const borderColors = results.map(r => {
+    if (r.isRecommended) return '#1d4ed8';
+    if (!r.feasible) return '#dc2626';
+    return '#64748b';
+  });
+
+  barChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Direct Cost',
+          data: results.map(r => r.directCost),
+          backgroundColor: '#3b82f6',
+          borderRadius: 2,
+        },
+        {
+          label: 'Stockout Cost',
+          data: results.map(r => r.stockoutCost),
+          backgroundColor: '#f59e0b',
+          borderRadius: 2,
+        },
+        {
+          label: 'Spoilage Cost',
+          data: results.map(r => r.spoilageCost),
+          backgroundColor: '#ef4444',
+          borderRadius: 2,
+        },
+        {
+          label: 'Severity Penalty',
+          data: results.map(r => r.severityPenalty),
+          backgroundColor: '#8b5cf6',
+          borderRadius: 2,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { font: { size: 11 }, padding: 12 }
+        },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              return ctx.dataset.label + ': ₹' + formatNum(ctx.raw);
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { font: { size: 10 }, maxRotation: 25 },
+          grid: { display: false }
+        },
+        y: {
+          stacked: true,
+          ticks: {
+            font: { size: 10 },
+            callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v)
+          },
+          grid: { color: '#f1f3f7' }
+        }
+      }
+    }
+  });
+}
+
+// =======================================================================
+// SENSITIVITY ANALYSIS
+// =======================================================================
+/**
+ * Runs the sensitivity analysis across a matrix of:
+ *   Delay durations: 6h, 24h, 72h
+ *   Inventory buffer levels: Low (25%), Medium (50%), High (100%) of demand
+ *
+ * For each combination, evaluates all 7 options and identifies the optimal one.
+ *
+ * @param {object} baseInputs - The current user inputs as baseline
+ * @returns {object} Matrix of results
+ */
+function runSensitivityAnalysis(baseInputs) {
+  const delays = [6, 24, 72];
+  const bufferLevels = [
+    { label: 'Low (25%)',   factor: 0.25 },
+    { label: 'Medium (50%)', factor: 0.50 },
+    { label: 'High (100%)',  factor: 1.00 }
+  ];
+
+  const matrix = [];
+
+  delays.forEach(d => {
+    const row = { delay: d, cells: [] };
+    bufferLevels.forEach(bl => {
+      // Create modified inputs for this scenario
+      const modInputs = JSON.parse(JSON.stringify(baseInputs));
+      modInputs.delayHours = d;
+      modInputs.safetyStock = Math.round(modInputs.demandQty * bl.factor);
+
+      const results = evaluateAllOptions(modInputs);
+      const feasible = results.filter(r => r.feasible);
+      const winner = feasible.length > 0
+        ? feasible.reduce((a, b) => a.totalCost < b.totalCost ? a : b)
+        : null;
+
+      row.cells.push({
+        bufferLabel: bl.label,
+        bufferFactor: bl.factor,
+        winner: winner ? winner.label : 'No feasible option',
+        winnerKey: winner ? winner.optionKey : null,
+        winnerCost: winner ? winner.totalCost : null,
+        allResults: results
+      });
+    });
+    matrix.push(row);
+  });
+
+  return { delays, bufferLevels, matrix };
+}
+
+function renderSensitivityTable(analysis) {
+  const tbody = document.getElementById('sensitivity-tbody');
+  tbody.innerHTML = '';
+
+  analysis.matrix.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="font-weight:600;">${row.delay}h delay</td>`;
+    row.cells.forEach(cell => {
+      const isWinner = cell.winnerKey !== null;
+      const costStr = isWinner ? ' (' + formatCurrency(cell.winnerCost) + ')' : '';
+      const td = document.createElement('td');
+      td.textContent = cell.winner + costStr;
+      if (isWinner) td.classList.add('winner');
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  // Detailed breakdown below table
+  const details = document.getElementById('sensitivity-details');
+  let html = '<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:8px;">';
+  html += '<strong>Interpretation guide:</strong> Each cell shows the lowest-cost feasible option for that delay × buffer combination. ';
+  html += 'If the recommended option changes across cells, it indicates a <em>regime shift</em> — the conditions under which the optimal strategy flips.';
+
+  // Detect regime shifts
+  const allWinners = new Set();
+  analysis.matrix.forEach(row => row.cells.forEach(cell => { if (cell.winnerKey) allWinners.add(cell.winnerKey); }));
+  if (allWinners.size > 1) {
+    html += '<br><br><strong style="color:#2563eb;">Regime shift detected:</strong> The optimal option is not the same across all scenarios. ';
+    html += 'The winning strategies include: ' + [...allWinners].map(k => OPTION_LABELS[k]).join(', ') + '.';
+  } else if (allWinners.size === 1) {
+    html += '<br><br>In this parameter range, <strong>' + OPTION_LABELS[[...allWinners][0]] + '</strong> dominates across all tested scenarios.';
+  }
+
+  html += '</div>';
+  details.innerHTML = html;
+}
+
+function renderSensitivityChart(analysis) {
+  if (sensitivityChartInstance) sensitivityChartInstance.destroy();
+
+  const ctx = document.getElementById('sensitivity-chart').getContext('2d');
+
+  // For the chart, show total cost of each option across the 3 delay durations (at medium buffer)
+  // This shows cost trajectories and crossover points
+  const mediumIdx = 1; // Medium buffer
+  const delays = analysis.delays;
+
+  // Build one dataset per option
+  const optionColors = {
+    expedite:    '#2563eb',
+    substitute:  '#0891b2',
+    drawdown:    '#059669',
+    partial:     '#d97706',
+    delay:       '#dc2626',
+    coldstorage: '#7c3aed',
+    liquidation: '#be185d'
+  };
+
+  const datasets = OPTION_KEYS.map(key => {
+    const data = analysis.matrix.map(row => {
+      const cell = row.cells[mediumIdx];
+      const optResult = cell.allResults.find(r => r.optionKey === key);
+      return optResult ? optResult.totalCost : null;
+    });
+
+    return {
+      label: OPTION_LABELS[key],
+      data: data,
+      borderColor: optionColors[key],
+      backgroundColor: optionColors[key] + '20',
+      borderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      tension: 0.3,
+      fill: false
+    };
+  });
+
+  sensitivityChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: delays.map(d => d + 'h delay'),
+      datasets: datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        title: {
+          display: true,
+          text: 'Total Cost by Option Across Delay Durations (Medium Buffer)',
+          font: { size: 12, weight: '600' },
+          color: '#4a5568',
+          padding: { bottom: 12 }
+        },
+        legend: {
+          position: 'bottom',
+          labels: { font: { size: 10 }, padding: 10, boxWidth: 12 }
+        },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              return ctx.dataset.label + ': ₹' + formatNum(ctx.raw);
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { font: { size: 11 } }
+        },
+        y: {
+          ticks: {
+            font: { size: 10 },
+            callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v)
+          },
+          grid: { color: '#f1f3f7' }
+        }
+      },
+      interaction: {
+        intersect: false,
+        mode: 'index'
+      }
+    }
+  });
+}
+
+// =======================================================================
+// MAIN COMPUTE FUNCTION
+// =======================================================================
+function computeAll() {
+  const inputs = readInputs();
+  const results = evaluateAllOptions(inputs);
+
+  // 1. Render results table
+  renderResultsTable(results);
+
+  // 2. Render bar chart
+  renderBarChart(results);
+
+  // 3. Run and render sensitivity analysis
+  const analysis = runSensitivityAnalysis(inputs);
+  renderSensitivityTable(analysis);
+  renderSensitivityChart(analysis);
+
+  // Scroll to results
+  document.getElementById('results-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// =======================================================================
+// AUTO-COMPUTE ON PAGE LOAD
+// =======================================================================
+document.addEventListener('DOMContentLoaded', function() {
+  // Small delay to ensure Chart.js is loaded from CDN
+  setTimeout(computeAll, 300);
+});
+</script>
+
+</body>
+</html>
